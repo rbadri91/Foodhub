@@ -19,9 +19,26 @@ env = environ.Env(
 # Optional .env file for local development.
 environ.Env.read_env(BASE_DIR / ".env")
 
-SECRET_KEY = env("SECRET_KEY", default="dev-only-insecure-key-change-me")
 DEBUG = env("DEBUG")
+# Required outside DEBUG: refuse to start (ImproperlyConfigured) rather than
+# silently sign sessions/tokens with a key that is public in the repo.
+if DEBUG:
+    SECRET_KEY = env("SECRET_KEY", default="dev-only-insecure-key-not-for-production")
+else:
+    SECRET_KEY = env("SECRET_KEY")
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
+
+# HTTPS hardening for non-DEBUG deployments (manage.py check --deploy).
+if not DEBUG:
+    SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # Start HSTS short; raise (e.g. 31536000) once HTTPS is confirmed stable.
+    SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=3600)
+    # Only trust X-Forwarded-Proto behind a TLS-terminating proxy that sets it;
+    # otherwise clients could spoof "https".
+    if env.bool("BEHIND_TLS_PROXY", default=False):
+        SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -103,6 +120,12 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
     "EXCEPTION_HANDLER": "foodhub.exceptions.exception_handler",
+    # Opt-in per view via `throttle_scope`; views without one are unthrottled.
+    "DEFAULT_THROTTLE_CLASSES": ("rest_framework.throttling.ScopedRateThrottle",),
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": env("THROTTLE_AUTH_RATE", default="10/min"),  # login/register brute force
+        "chat": env("THROTTLE_CHAT_RATE", default="20/hour"),  # paid Claude API calls
+    },
 }
 
 SIMPLE_JWT = {

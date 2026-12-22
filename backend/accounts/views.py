@@ -1,4 +1,5 @@
 from rest_framework import generics, permissions, viewsets
+from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .models import Address
 from .serializers import AddressSerializer, RegisterSerializer, UserSerializer
@@ -6,7 +7,14 @@ from .serializers import AddressSerializer, RegisterSerializer, UserSerializer
 
 class RegisterView(generics.CreateAPIView):
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "auth"
     serializer_class = RegisterSerializer
+
+
+class LoginView(TokenObtainPairView):
+    """JWT login, rate-limited per client IP to slow password guessing."""
+
+    throttle_scope = "auth"
 
 
 class MeView(generics.RetrieveUpdateAPIView):

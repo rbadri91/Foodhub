@@ -76,9 +76,11 @@ class ChatView(APIView):
     """POST /api/chat/ {message, history?} -> {reply}.
 
     Public, like restaurant browsing. Domain logic lives in assistant.py.
+    Rate-limited: every call spends Claude API credit.
     """
 
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "chat"
 
     def post(self, request):
         serializer = ChatRequestSerializer(data=request.data)

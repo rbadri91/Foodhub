@@ -104,7 +104,14 @@ All secrets come from environment variables (see `backend/.env.example`). The re
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `SECRET_KEY` | Django signing key | insecure dev key |
+| `SECRET_KEY` | Django signing key | insecure dev key when `DEBUG=True`; **required** otherwise (startup fails without it) |
 | `DATABASE_URL` | Postgres connection | SQLite file |
 | `STRIPE_SECRET_KEY` | test-mode Stripe key | unset (payments return 503) |
 | `STRIPE_WEBHOOK_SECRET` | webhook signature check | unset |
+| `THROTTLE_AUTH_RATE` | login/register rate limit per client IP | `10/min` |
+| `THROTTLE_CHAT_RATE` | AI assistant rate limit per client | `20/hour` |
+| `SECURE_SSL_REDIRECT` | redirect HTTP to HTTPS (non-DEBUG only) | `True` |
+| `SECURE_HSTS_SECONDS` | HSTS max-age (non-DEBUG only); raise once HTTPS is stable | `3600` |
+| `BEHIND_TLS_PROXY` | trust `X-Forwarded-Proto` from a TLS-terminating proxy | `False` |
+
+With `DEBUG=False`, secure session/CSRF cookies are always on. Throttle counters use Django's cache, which defaults to per-process memory; configure a shared cache (e.g. Redis) when running multiple workers.
